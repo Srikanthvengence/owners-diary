@@ -5,73 +5,61 @@ A production-grade property, tenancy, billing, and financial ledger application 
 
 ---
 
-## How to Run on Windows (One-Click Start)
+## Tech Stack & Architecture
 
-### Prerequisites
-1. **Node.js v20+ (LTS):** Download from [nodejs.org](https://nodejs.org/), run the installer, and keep default PATH options checked.
-2. **Database:** Either **Docker Desktop for Windows** (running) or the bundled portable PostgreSQL automatically managed in `%LOCALAPPDATA%\OwnersDiary\pgsql` when Docker is not active.
-
-### Start the App
-Double-click **`start.bat`** (or run it from Command Prompt):
-- `start.bat` — Starts PostgreSQL (Docker or bundled), runs migrations (seeds on first run), builds production bundle if needed, starts the web server on `http://localhost:3000` (plus the Telegram bot if `TELEGRAM_BOT_TOKEN` is set), and opens your browser.
-- `start.bat dev` — Starts in Next.js development mode (`npm run dev`).
-- `start.bat rebuild` — Forces a fresh `npm run build` before starting.
-
-### Stop the App
-Double-click **`stop.bat`** to stop the web/bot Node processes and stop the Docker/bundled PostgreSQL instance.
-
-### Module Order
-1. Dashboard · 2. Properties & Units · 3. Tenants & Onboarding · 4. Advance & Deposits · 5. Rent Management · 6. Water Billing · 7. Electricity & Charges · 8. Vacancy Register · 9. Assets & Audit · 10. Repairs & Maintenance · 11. Tenant Discharge · 12. Tax Receipts · 13. Import / Export · 14. Profile / Account · 15. Telegram Bot
-
-### Source Archive
-```bash
-npm run pack:source # Creates dist/owners-diary-src.zip excluding node_modules, .next, and .env
-```
+| Layer | Technologies Used |
+|---|---|
+| **Programming Language** | TypeScript (strict mode), Node.js v20+ |
+| **Frontend** | Next.js 14 (App Router), React 18, Tailwind CSS, Radix UI, Lucide Icons, TanStack Table, Recharts, React Hook Form |
+| **Backend & API** | Next.js Route Handlers (`src/app/api/`), Service Layer (`src/server/services/`), Zod runtime validation, `date-fns` / `date-fns-tz` (`Asia/Kolkata`) |
+| **Database & ORM** | PostgreSQL, Prisma ORM (`prisma/schema.prisma`), versioned SQL migrations & ACID transactions |
+| **Auth & Security** | NextAuth.js v4 (JWT), `bcryptjs` password hashing, `src/middleware.ts` route protection, OTP verification, `ownerId` IDOR isolation |
+| **Integrations & Exports** | `grammy` (Telegram Bot), `pdfmake` (Settlement & Tax PDFs), `exceljs` & `papaparse` (Excel/CSV) |
+| **Testing & Quality** | Vitest (unit & integration), Playwright (desktop & mobile E2E), ESLint, TypeScript |
 
 ---
 
-## Manual / Linux / macOS Development
+## Key Engineering Highlights
 
-```bash
-cp .env.example .env
-docker compose up -d db
-npm install
-npx prisma generate
-npx prisma migrate deploy
-npm run seed
-npm run dev
-```
+- **Integer-Paise Financial Precision:** Stores all money as integer paise (`Int` in PostgreSQL) and parses inputs via exact decimal-string conversion (`rupeesToPaise`) to prevent floating-point rounding errors.
+- **Multi-Owner Isolation (IDOR Protection):** Every service method and API route reads `ownerId` strictly from the authenticated server session (or linked Telegram user) and scopes every query to that owner.
+- **Idempotent Monthly Billing:** Uses PostgreSQL **partial unique indexes** (`WHERE "otherChargeId" IS NULL` and `IS NOT NULL`) with transactional `P2002` handling so concurrent bill generation never creates duplicates.
+- **Full Vacancy & Discharge Lifecycle:** Claiming a vacancy (`OCCUPIED → VACANT`) waives bills without overwriting original amounts; revoking restores exact statuses/amounts; tenant discharge (`VACATED → ENDED`) blocks re-onboarding until settlement is finalized.
+- **Comprehensive Settlements:** Computes `Deposit/Advance Held − Unpaid Bills − Owner-Paid Unit Repairs`, creates `DEPOSIT_ADJUSTMENT` receipts, prevents double-deduction of recovered repairs, and tracks negative balances via `SettlementDue`.
 
-## Testing
+---
 
-```bash
-npm run test        # Vitest unit tests
-npx playwright test # Playwright E2E tests
-npm run lint        # ESLint
-npx tsc --noEmit    # TypeScript typecheck
-```
+## Application Modules
+
+1. Dashboard · 2. Properties & Units · 3. Tenants & Onboarding · 4. Advance & Deposits · 5. Rent Management · 6. Water Billing · 7. Electricity & Charges · 8. Vacancy Register · 9. Assets & Audit · 10. Repairs & Maintenance · 11. Tenant Discharge · 12. Tax Receipts · 13. Import / Export · 14. Profile / Account · 15. Telegram Bot *(+ Admin Console)*
+
+---
 
 ## Screenshots & Demo
 
-- **Walkthrough Video:** [demo-walkthrough.webm](docs/media/demo-walkthrough.webm) *(4.3 MB — you can also drag-and-drop this file into GitHub's README editor to embed an inline player)*
+- **Full Screen Recording (Demo Video):** [Watch / Download Demo Video (v1.0.0)](https://github.com/Srikanthvengence/owners-diary/releases/download/v1.0.0/deom.vid.mp4) · [View Releases Page](https://github.com/Srikanthvengence/owners-diary/releases)
 
 ### Desktop Views
 
-| Dashboard | Properties & Units |
+| Login & Auth | Dashboard |
 |---|---|
-| ![Dashboard](docs/media/dashboard-desktop.png) | ![Properties](docs/media/properties-desktop.png) |
+| ![Login](docs/media/login-desktop.png) | ![Dashboard](docs/media/dashboard-desktop.png) |
 
-| Tenants & Onboarding | Rent Management |
+| Properties & Units | Tenants & Onboarding |
 |---|---|
-| ![Tenants](docs/media/tenants-desktop.png) | ![Rent](docs/media/rent-desktop.png) |
+| ![Properties](docs/media/properties-desktop.png) | ![Tenants](docs/media/tenants-desktop.png) |
 
-| Water Billing | Electricity & Charges |
+| Rent Management | Water Billing |
 |---|---|
-| ![Water](docs/media/water-desktop.png) | ![Electricity](docs/media/electricity-desktop.png) |
+| ![Rent](docs/media/rent-desktop.png) | ![Water](docs/media/water-desktop.png) |
 
-| Repairs & Maintenance | Tenant Discharge (Settlement) |
+| Electricity & Charges | Repairs & Maintenance |
 |---|---|
-| ![Maintenance](docs/media/maintenance-desktop.png) | ![Settlement](docs/media/settlement-desktop.png) |
+| ![Electricity](docs/media/electricity-desktop.png) | ![Maintenance](docs/media/maintenance-desktop.png) |
+
+| Tenant Discharge (Settlement) | |
+|---|---|
+| ![Settlement](docs/media/settlement-desktop.png) | |
 
 ### Mobile Views (390px)
 
