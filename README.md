@@ -1,6 +1,6 @@
 
 
-https://github.com/user-attachments/assets/a4be159b-8f01-4ef0-a4e6-b7da30be386f
+
 
 # Owners Diary — Black Dog's
 
@@ -41,7 +41,7 @@ A production-grade property, tenancy, billing, and financial ledger application 
 
 ## Screenshots & Demo
 
-- **Full Screen Recording (Demo Video):** [Watch / Download Demo Video (v1.0.0)](https://github.com/Srikanthvengence/owners-diary/releases/download/v1.0.0/deom.vid.mp4) · [View Releases Page](https://github.com/Srikanthvengence/owners-diary/releases)
+https://github.com/user-attachments/assets/a4be159b-8f01-4ef0-a4e6-b7da30be386f
 
 ### Desktop Views
 
