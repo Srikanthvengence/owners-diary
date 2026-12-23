@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+.next/
+out/
+build/
+dist/
+
+# Tools & Local Binaries
+.tools/
+*.log
+logs/
+.db_seeded
+.seeded
+.start_lock_hash
+full_start_output.txt
+
+# Environment variables
+.env
+.env*.local
+!.env.example
+
+# Local storage uploads
+uploads/
+storage/
+
+# System Files
+.DS_Store
+Thumbs.db
+
+# Vitest / Coverage
+coverage/
+.playwright/
+test-results/
+
+# Large local video recordings (>100 MB GitHub limit)
+docs/media/deom vid.mp4

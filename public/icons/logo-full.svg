@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" width="320" height="64" fill="none">
+  <circle cx="32" cy="32" r="28" fill="#171719" stroke="#C8A56A" stroke-width="2"/>
+  <g transform="translate(18, 18) scale(1.16)" stroke="#C8A56A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+  </g>
+  <text x="76" y="24" fill="#C8A56A" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-weight="700" font-size="12" letter-spacing="2">BLACK DOG'S</text>
+  <text x="76" y="44" fill="#C8A56A" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-weight="700" font-size="20">Owners Diary</text>
+  <text x="76" y="58" fill="#A0A0A5" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-style="italic" font-size="10">True to Reality. Loyal to Your Finances.</text>
+</svg>

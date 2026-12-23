@@ -1,0 +1,99 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/PlusJakartaSans.ttf') format('truetype');
+}
+
+@layer base {
+  :root {
+    --background: #F5F0E6; /* Cream */
+    --foreground: #171719; /* Charcoal */
+    --card: #FFFFFF;
+    --card-foreground: #171719;
+    --popover: #FFFFFF;
+    --popover-foreground: #171719;
+    --primary: #C8A56A; /* Gold */
+    --primary-foreground: #171719;
+    --secondary: #E3C994;
+    --secondary-foreground: #171719;
+    --muted: #E8E2D5;
+    --muted-foreground: #66666B;
+    --accent: #E3C994;
+    --accent-foreground: #171719;
+    --destructive: #C74646;
+    --destructive-foreground: #FFFFFF;
+    --border: rgba(200, 165, 106, 0.25);
+    --input: rgba(200, 165, 106, 0.3);
+    --ring: #C8A56A;
+  }
+
+  .dark {
+    --background: #171719; /* Charcoal base */
+    --foreground: #F5F0E6; /* Cream text */
+    --card: #242428; /* Dark panel */
+    --card-foreground: #F5F0E6;
+    --popover: #242428;
+    --popover-foreground: #F5F0E6;
+    --primary: #C8A56A; /* Gold */
+    --primary-foreground: #171719;
+    --secondary: #303034; /* Elevated panel */
+    --secondary-foreground: #F5F0E6;
+    --muted: #242428;
+    --muted-foreground: #A0A0A5;
+    --accent: #303034;
+    --accent-foreground: #F5F0E6;
+    --destructive: #C74646;
+    --destructive-foreground: #FFFFFF;
+    --border: rgba(200, 165, 106, 0.2);
+    --input: rgba(200, 165, 106, 0.25);
+    --ring: #C8A56A;
+  }
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+  min-height: 100vh;
+}
+
+/* Tabular figures for numbers and financial ledgers */
+.tabular-nums, table td, .amount-display {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom scrollbars with subtle gold accents */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(200, 165, 106, 0.3);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(200, 165, 106, 0.6);
+}
+
+/* Reddish tint for partially paid cards */
+.card-partial-payment {
+  background-color: rgba(199, 70, 70, 0.08) !important;
+  border-color: rgba(199, 70, 70, 0.4) !important;
+}
+
+.dark .card-partial-payment {
+  background-color: rgba(199, 70, 70, 0.15) !important;
+  border-color: rgba(199, 70, 70, 0.45) !important;
+}

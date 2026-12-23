@@ -1,0 +1,745 @@
+// Prisma Schema for Owners Diary
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS
+// -----------------------------------------------------------------------------
+
+enum UserRole {
+  OWNER
+  ADMIN
+}
+
+enum AccessStatus {
+  PENDING
+  APPROVED
+  DENIED
+  SUSPENDED
+}
+
+enum UnitType {
+  RESIDENTIAL
+  COMMERCIAL
+}
+
+enum IncomeType {
+  RENT
+  LEASE
+  SELF_OCCUPIED
+}
+
+enum UnitStatus {
+  VACANT
+  OCCUPIED
+  SELF_OCCUPIED
+}
+
+enum TenancyStatus {
+  ACTIVE
+  VACATED
+  ENDED
+}
+
+enum VacancySource {
+  RENT
+  WATER
+  DISCHARGE
+}
+
+enum AdvanceKind {
+  ADVANCE
+  LEASE_AMOUNT
+}
+
+enum PaymentMode {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+  CARD
+  OTHER
+  DEPOSIT_ADJUSTMENT
+}
+
+enum BillKind {
+  RENT
+  WATER
+  ELECTRICITY
+  OTHER
+}
+
+enum ElectricityBillingMethod {
+  MANUAL
+  METER_READING
+}
+
+enum BillStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  VACANT_WAIVED
+}
+
+enum VacancyStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum PaidBy {
+  OWNER
+  TENANT
+}
+
+enum SettlementStatus {
+  DRAFT
+  FINAL
+}
+
+enum ActionSource {
+  WEB
+  TELEGRAM
+  IMPORT
+  ADMIN
+  SYSTEM
+}
+
+enum StorageProvider {
+  LOCAL
+  S3
+}
+
+enum FieldType {
+  TEXT
+  NUMBER
+  DATE
+  DROPDOWN
+  PHONE
+}
+
+// -----------------------------------------------------------------------------
+// USER & AUTHENTICATION
+// -----------------------------------------------------------------------------
+
+model User {
+  id               String        @id @default(cuid())
+  name             String
+  email            String?       @unique
+  phone            String?       @unique
+  passwordHash     String?
+  photoUrl         String?
+  role             UserRole      @default(OWNER)
+  accessStatus     AccessStatus  @default(PENDING)
+  rejectionReason  String?
+  telegramChatId   String?       @unique
+  themePreference  String        @default("dark")
+  sessionEpoch     Int           @default(1)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  deletedAt        DateTime?
+
+  accounts         Account[]
+  sessions         Session[]
+  properties       Property[]
+  tenants          Tenant[]
+  tenantFieldDefs  TenantFieldDefinition[]
+  expenses         Expense[]
+  taxReceipts      TaxReceipt[]
+  fileObjects      FileObject[]
+  assetCatalogs    AssetCatalog[]
+  expenseCatalogs  ExpenseCategoryCatalog[]
+  telegramCodes    TelegramLinkCode[]
+  auditLogs        AuditLog[]
+  subscriptions    Subscription[]
+
+  @@index([phone])
+  @@index([email])
+  @@index([accessStatus])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// -----------------------------------------------------------------------------
+// PROPERTIES & UNITS
+// -----------------------------------------------------------------------------
+
+model Property {
+  id        String    @id @default(cuid())
+  ownerId   String
+  name      String
+  code      String    // 3-4 letter code, e.g. "GRN"
+  address   String
+  notes     String?   @db.Text
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  units     Unit[]
+  expenses  Expense[]
+
+  @@unique([ownerId, code])
+  @@index([ownerId])
+}
+
+model Unit {
+  id                 String       @id @default(cuid())
+  ownerId            String
+  propertyId         String
+  unitId             String       @unique // e.g. "OD-GRN-001"
+  label              String       // e.g. "Flat 101"
+  unitType           UnitType     @default(RESIDENTIAL)
+  sqft               Int?         // required if COMMERCIAL
+  incomeType         IncomeType   @default(RENT)
+  fixedRent          Int          @default(0) // in paise
+  fixedAdvance       Int          @default(0) // in paise
+  leaseAmount        Int          @default(0) // in paise
+  leaseTenureMonths  Int?
+  leaseEndDate       DateTime?
+  waterApplicable    Boolean      @default(true)
+  waterRatePaise     Int          @default(25) // 12..50 or custom paise per meter unit
+  dueDay                   Int                      @default(5)  // 1..31 shared by rent, water, other charges
+  electricityDueDay        Int                      @default(10) // 1..31 editable electricity due day
+  electricityBillingMethod ElectricityBillingMethod @default(MANUAL)
+  electricityRatePaise     Int                      @default(800) // Paise per unit (e.g. 800 = Rs 8.00)
+  status                   UnitStatus               @default(VACANT)
+  vacantSince              DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  deletedAt          DateTime?
+
+  property           Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  tenancies          Tenancy[]
+  bills              Bill[]
+  waterReadings      WaterReading[]
+  electricityReadings ElectricityReading[]
+  vacancyClaims      VacancyClaim[]
+  unitAssets         UnitAsset[]
+  otherCharges       OtherCharge[]
+  expenses           Expense[]
+
+  @@index([ownerId])
+  @@index([propertyId])
+  @@index([unitId])
+  @@index([status])
+}
+
+model OtherCharge {
+  id          String   @id @default(cuid())
+  unitId      String
+  name        String   // e.g. "Maintenance", "Parking"
+  amountPaise Int      @default(0)
+  recurring   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  unit        Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  bills       Bill[]
+
+  @@index([unitId])
+}
+
+// -----------------------------------------------------------------------------
+// TENANTS & ONBOARDING
+// -----------------------------------------------------------------------------
+
+model Tenant {
+  id                String       @id @default(cuid())
+  ownerId           String
+  name              String
+  phone             String
+  aadhaarEncrypted  String?      @db.Text // AES-256-GCM encrypted
+  aadhaarLast4      String?      // Plaintext masked representation e.g. "1234"
+  fatherName        String?
+  emergencyContact  String?
+  occupantsCount    Int          @default(1)
+  customFields      Json?        // Key-value pairs for dynamic fields
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  deletedAt         DateTime?
+
+  owner             User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  occupants         Occupant[]
+  tenancies         Tenancy[]
+
+  @@index([ownerId])
+  @@index([phone])
+}
+
+model Occupant {
+  id           String   @id @default(cuid())
+  tenantId     String
+  name         String
+  relationship String   // e.g. "Spouse", "Child", "Parent"
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+model TenantFieldDefinition {
+  id         String    @id @default(cuid())
+  ownerId    String
+  label      String
+  type       FieldType @default(TEXT)
+  options    String[]  @default([]) // For DROPDOWN type
+  required   Boolean   @default(false)
+  order      Int       @default(0)
+  isDefault  Boolean   @default(false)
+  isHidden   Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}
+
+model Tenancy {
+  id                 String         @id @default(cuid())
+  unitId             String
+  tenantId           String
+  incomeType         IncomeType     @default(RENT)
+  startDate          DateTime
+  endDate            DateTime?
+  agreedRentPaise    Int            @default(0)
+  agreedAdvancePaise Int            @default(0)
+  agreedLeasePaise   Int            @default(0)
+  status             TenancyStatus  @default(ACTIVE)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  unit               Unit           @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  tenant             Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  advanceRecords     AdvanceRecord[]
+  bills              Bill[]
+  settlement         Settlement?
+
+  @@index([unitId])
+  @@index([tenantId])
+  @@index([status])
+}
+
+// -----------------------------------------------------------------------------
+// ADVANCE & DEPOSITS
+// -----------------------------------------------------------------------------
+
+model AdvanceRecord {
+  id             String       @id @default(cuid())
+  tenancyId      String
+  kind           AdvanceKind  @default(ADVANCE)
+  fixedAmount    Int          // Total fixed advance / lease required in paise
+  receivedAmount Int          @default(0) // Total received in paise (sum of receipts)
+  receivedDate   DateTime?
+  mode           PaymentMode?
+  balance        Int          @default(0) // fixedAmount - receivedAmount
+  nextDueDate    DateTime?    // Required if balance > 0
+  notes          String?      @db.Text
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  tenancy        Tenancy      @relation(fields: [tenancyId], references: [id], onDelete: Cascade)
+  receipts       Receipt[]
+
+  @@index([tenancyId])
+}
+
+// -----------------------------------------------------------------------------
+// BILLING, WATER, ELECTRICITY & RECEIPTS
+// -----------------------------------------------------------------------------
+
+model Bill {
+  id                String       @id @default(cuid())
+  unitId            String
+  tenancyId         String?
+  month             DateTime     // Standardized to 1st of month: YYYY-MM-01
+  kind              BillKind
+  otherChargeId     String?
+  amountPaise       Int          // Original bill amount in paise
+  dueDate           DateTime
+  status            BillStatus   @default(UNPAID)
+  promisedDate      DateTime?    // If partially paid, promised next date
+  discountPaise     Int          @default(0) // Written-off shortfall
+  carriedFromBillId String?      // Traceability for carry-forward balances
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  unit              Unit         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  tenancy           Tenancy?     @relation(fields: [tenancyId], references: [id], onDelete: SetNull)
+  otherCharge       OtherCharge? @relation(fields: [otherChargeId], references: [id], onDelete: SetNull)
+  receipts          Receipt[]
+
+  // Partial unique indexes enforced via migration SQL:
+  // (unitId, month, kind) WHERE otherChargeId IS NULL
+  // (unitId, month, kind, otherChargeId) WHERE otherChargeId IS NOT NULL
+  @@index([unitId, month, kind])
+  @@index([unitId])
+  @@index([month])
+  @@index([unitId, month])
+  @@index([status])
+  @@index([dueDate])
+}
+
+model Receipt {
+  id              String         @id @default(cuid())
+  billId          String?
+  advanceRecordId String?
+  settlementDueId String?
+  amountPaise     Int            // Amount received in paise
+  date            DateTime       @default(now())
+  mode            PaymentMode    @default(UPI)
+  note            String?        @db.Text
+  enteredBy       String         // User ID or name
+  source          ActionSource   @default(WEB)
+  idempotencyKey  String?        @unique
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  bill            Bill?          @relation(fields: [billId], references: [id], onDelete: Cascade)
+  advanceRecord   AdvanceRecord? @relation(fields: [advanceRecordId], references: [id], onDelete: Cascade)
+  settlementDue   SettlementDue? @relation(fields: [settlementDueId], references: [id], onDelete: Cascade)
+
+  @@index([billId])
+  @@index([advanceRecordId])
+  @@index([settlementDueId])
+  @@index([date])
+}
+
+model WaterReading {
+  id              String   @id @default(cuid())
+  unitId          String
+  month           DateTime // YYYY-MM-01
+  previousReading Float
+  currentReading  Float
+  unitsConsumed   Float    // current - previous
+  ratePaiseUsed   Int      // Snapshot of rate at time of reading
+  amountPaise     Int      // unitsConsumed * ratePaiseUsed rounded
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  unit            Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, month])
+  @@index([unitId])
+  @@index([month])
+}
+
+model ElectricityReading {
+  id              String   @id @default(cuid())
+  unitId          String
+  month           DateTime // YYYY-MM-01
+  previousReading Int
+  currentReading  Int
+  unitsConsumed   Int
+  ratePaiseUsed   Int
+  amountPaise     Int
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  unit            Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, month])
+  @@index([unitId])
+  @@index([month])
+}
+
+model OtpChallenge {
+  id         String    @id @default(cuid())
+  phone      String
+  purpose    String    // "signup" | "login" | "forgot_password"
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, purpose, createdAt])
+}
+
+model VacancyClaim {
+  id                  String        @id @default(cuid())
+  unitId              String
+  month               DateTime      // YYYY-MM-01
+  effectiveMonth      DateTime      // YYYY-MM-01 (when vacancy takes effect)
+  claimedAt           DateTime      @default(now())
+  source              VacancySource @default(RENT)
+  rentAmountThatMonth Int           // Rent that was due in paise
+  receivableThatMonth Int           // Receivable recorded in paise
+  status              VacancyStatus @default(ACTIVE)
+  settledAt           DateTime?
+  reason              String?       @db.Text
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  unit                Unit          @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, month])
+  @@index([unitId])
+  @@index([month])
+  @@index([status])
+}
+
+// -----------------------------------------------------------------------------
+// ASSETS & EXPENSES
+// -----------------------------------------------------------------------------
+
+model AssetCatalog {
+  id        String   @id @default(cuid())
+  ownerId   String
+  name      String
+  createdAt DateTime @default(now())
+
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+}
+
+model UnitAsset {
+  id        String   @id @default(cuid())
+  unitId    String
+  assetName String
+  quantity  Int      @default(1)
+  issuedDate DateTime @default(now())
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  unit      Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([unitId])
+}
+
+model ExpenseCategoryCatalog {
+  id        String   @id @default(cuid())
+  ownerId   String
+  name      String
+  createdAt DateTime @default(now())
+
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, name])
+  @@index([ownerId])
+}
+
+model Expense {
+  id                      String      @id @default(cuid())
+  ownerId                 String
+  propertyId              String
+  unitId                  String?     // null for whole-property expense
+  category                String      // Auto-saved to catalog
+  description             String
+  amountPaise             Int         // in paise
+  date                    DateTime
+  paidBy                  PaidBy      @default(OWNER)
+  notes                   String?     @db.Text
+  recoveredInSettlementId String?
+  createdAt               DateTime    @default(now())
+  updatedAt               DateTime    @updatedAt
+  deletedAt               DateTime?
+
+  owner                 User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  property              Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unit                  Unit?       @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  recoveredInSettlement Settlement? @relation(fields: [recoveredInSettlementId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId])
+  @@index([propertyId])
+  @@index([unitId])
+  @@index([date])
+  @@index([recoveredInSettlementId])
+}
+
+// -----------------------------------------------------------------------------
+// SETTLEMENT (TENANT DISCHARGE)
+// -----------------------------------------------------------------------------
+
+model Settlement {
+  id                   String           @id @default(cuid())
+  tenancyId            String           @unique
+  lines                Json             // Array of itemized lines: description, amountPaise, type
+  totalAdvanceReceived Int              // in paise
+  totalDeductions      Int              // in paise
+  finalAmount          Int              // in paise (positive: payable to tenant, negative: payable by tenant)
+  isPayableToTenant    Boolean          @default(true)
+  status               SettlementStatus @default(DRAFT)
+  finalizedAt          DateTime?
+  pdfFileId            String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  tenancy              Tenancy          @relation(fields: [tenancyId], references: [id], onDelete: Cascade)
+  recoveredExpenses    Expense[]
+  settlementDue        SettlementDue?
+}
+
+model SettlementDue {
+  id           String     @id @default(cuid())
+  ownerId      String
+  settlementId String     @unique
+  tenancyId    String
+  unitId       String
+  tenantId     String
+  amountPaise  Int
+  paidPaise    Int        @default(0)
+  status       BillStatus @default(UNPAID)
+  dueDate      DateTime
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  settlement   Settlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  receipts     Receipt[]
+
+  @@index([ownerId])
+  @@index([unitId])
+  @@index([tenantId])
+  @@index([status])
+}
+
+// -----------------------------------------------------------------------------
+// TAX RECEIPTS & FILES
+// -----------------------------------------------------------------------------
+
+model TaxReceipt {
+  id            String   @id @default(cuid())
+  ownerId       String
+  financialYear String   // e.g. "2025-26"
+  title         String
+  fileId        String
+  notes         String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([financialYear])
+}
+
+model FileObject {
+  id           String          @id @default(cuid())
+  ownerId      String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  storageKey   String          @unique
+  provider     StorageProvider @default(LOCAL)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  owner        User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}
+
+// -----------------------------------------------------------------------------
+// TELEGRAM INTEGRATION
+// -----------------------------------------------------------------------------
+
+model TelegramLinkCode {
+  id        String    @id @default(cuid())
+  userId    String
+  code      String    @unique // 6-digit code
+  expiresAt DateTime  // 10 minutes from creation
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([code])
+  @@index([userId])
+}
+
+// -----------------------------------------------------------------------------
+// SYSTEM, AUDIT LOG & SUBSCRIPTION
+// -----------------------------------------------------------------------------
+
+model AuditLog {
+  id        String       @id @default(cuid())
+  userId    String?
+  source    ActionSource @default(WEB)
+  action    String       // e.g. "CREATE", "UPDATE", "DELETE", "APPROVE", "REVEAL_AADHAAR"
+  entity    String       // e.g. "Unit", "Bill", "Payment", "User"
+  entityId  String?
+  before    Json?
+  after     Json?
+  ipAddress String?
+  createdAt DateTime     @default(now())
+
+  user      User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([entity])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model Subscription {
+  id                String   @id @default(cuid())
+  userId            String
+  planName          String
+  pricePaise        Int
+  durationDays      Int
+  status            String   // ACTIVE, EXPIRED, CANCELLED
+  validUntil        DateTime
+  razorpayOrderId   String?
+  razorpayPaymentId String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
